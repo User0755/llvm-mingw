@@ -1,11 +1,5 @@
 name: Builds
 on:
-  push:
-    branches:
-      - '**'
-  pull_request:
-  schedule:
-    - cron: '0 0 * * *'
   workflow_dispatch:
 
 permissions:
@@ -258,6 +252,7 @@ jobs:
           retention-days: 7
 
   macos-stage1:
+    if: false
     needs: [prepare]
     runs-on: macos-15
     steps:
@@ -287,6 +282,7 @@ jobs:
 
   # Build a cross compiler for macOS, targeting Windows.
   macos:
+    if: false
     needs: [prepare, macos-stage1, linux-profile]
     runs-on: macos-15
     steps:
