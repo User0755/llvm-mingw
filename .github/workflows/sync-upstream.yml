@@ -51,12 +51,14 @@ jobs:
             exit 1
           }
           git push origin master
-      - name: Record handled release and trigger nightly build
+      - name: Dispatch nightly build and record handled release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=$(gh api repos/mstorsjo/llvm-mingw/releases/latest --jq .tag_name)
+          sleep 60   # let the push propagate before dispatching
+          # Do not mark the release handled until GitHub accepts the dispatch;
+          # otherwise a failed dispatch makes a rerun incorrectly skip the build.
+          gh workflow run build.yml --ref master -R ${{ github.repository }}
           gh release edit nightly --notes "upstream: $TAG" -R ${{github.repository}} \
             || gh release create nightly --title nightly --notes "upstream: $TAG" -R ${{github.repository}}
-          sleep 60   # let the push propagate before dispatching
-          gh workflow run build.yml --ref master -R ${{ github.repository }}
