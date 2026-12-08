@@ -253,8 +253,12 @@ jobs:
             llvm-mingw-linux.tar.xz
           retention-days: 7
 
+  # Best-effort: the macOS build environment isn't always available for
+  # us. Failures here (or in the macos job below) must not fail the
+  # workflow run or block the nightly upload - upload-nightly simply
+  # finds no macos artifact and skips it.
   macos-stage1:
-    if: false
+    continue-on-error: true
     needs: [prepare]
     runs-on: macos-15
     steps:
@@ -283,8 +287,11 @@ jobs:
           retention-days: 7
 
   # Build a cross compiler for macOS, targeting Windows.
+  # Best-effort like macos-stage1: if the stage1 build failed or the
+  # build environment wasn't available, this fails too (usually fast,
+  # at the missing-artifact unpack step) without failing the run.
   macos:
-    if: false
+    continue-on-error: true
     needs: [prepare, macos-stage1, linux-profile]
     runs-on: macos-15
     steps:
@@ -315,6 +322,7 @@ jobs:
           # other (x86_64) architecture form.
           MACOS_REDIST=1 LLVM_CMAKEFLAGS="-DLLVM_ENABLE_ZSTD=OFF -DLLDB_ENABLE_PYTHON=OFF" ./build-all.sh $HOME/llvm $(pwd)/install/llvm-mingw --thinlto --pgo
           .github/workflows/store-version.sh install/llvm-mingw/versions.txt
+          rm -rf install/llvm-mingw/sbom/components.d
           ./test-libcxx-module.sh $(pwd)/install/llvm-mingw
           ./run-tests.sh $(pwd)/install/llvm-mingw
           cd install
@@ -790,7 +798,10 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
-    needs: [linux, linux-cross-aarch64, linux-cross-windows, test-toolchain, linux-test-cross-build-ffmpeg, test-ffmpeg]
+    # 'macos' is best-effort (continue-on-error above): when it fails or
+    # its build environment isn't available, no artifact exists, the
+    # download-all step finds none, and the upload globs simply skip it.
+    needs: [linux, linux-cross-aarch64, linux-cross-windows, test-toolchain, linux-test-cross-build-ffmpeg, test-ffmpeg, macos]
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
